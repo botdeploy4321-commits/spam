@@ -11,7 +11,7 @@ from config import *
 #  ⚠️ APNE .raid MESSAGES YAHAN ADD KAREIN
 # ════════════════════════════════════════════
 RAID_MESSAGES = [
-    "𝗧𝗘𝗥𝗜 𝗠𝗔‌𝗔‌ 𝗞𝗢 𝗥𝗘𝗗𝗜 𝗣𝗘 𝗕𝗔𝗜𝗧𝗛𝗔𝗟 𝗞𝗘 𝗨𝗦𝗦𝗘 𝗨𝗦𝗞𝗜 𝗖𝗛𝗨𝗨‌𝗧 𝗕𝗜𝗟𝗪𝗔𝗨𝗡𝗚𝗔𝗔 💰 😵🤩",
+"𝗧𝗘𝗥𝗜 𝗠𝗔‌𝗔‌ 𝗞𝗢 𝗥𝗘𝗗𝗜 𝗣𝗘 𝗕𝗔𝗜𝗧𝗛𝗔𝗟 𝗞𝗘 𝗨𝗦𝗦𝗘 𝗨𝗦𝗞𝗜 𝗖𝗛𝗨𝗨‌𝗧 𝗕𝗜𝗟𝗪𝗔𝗨𝗡𝗚𝗔𝗔 💰 😵🤩",
 "𝗠𝗔‌𝗔‌𝗗𝗔𝗥𝗖𝗛𝗢𝗗 𝗧𝗘𝗥𝗜 𝗠𝗔‌𝗔‌ 𝗞𝗜 𝗖𝗛𝗨𝗨‌𝗧 𝗠𝗘 𝗚𝗛𝗨𝗧𝗞𝗔 𝗞𝗛𝗔𝗔𝗞𝗘 𝗧𝗛𝗢𝗢𝗞 𝗗𝗨𝗡𝗚𝗔 🤣🤣",
 "𝗧𝗘𝗥𝗜 𝗠𝗔‌𝗔‌𝗞𝗢 𝗖𝗛𝗘𝗘𝗠𝗦 𝗦𝗘 𝗖𝗛𝗨𝗗𝗪𝗔𝗩𝗨𝗡𝗚𝗔 𝗠𝗔𝗗𝗘𝗥𝗖𝗛𝗢𝗢𝗗 𝗞𝗘 𝗣𝗜𝗟𝗟𝗘 💦🤣",
 "𝗥Æ𝗡𝗗𝗜𝗞𝗘 𝗕𝗔𝗖𝗛𝗛𝗘 𝗧𝗘𝗥𝗜 𝗠𝗔‌𝗔‌𝗞𝗢 𝗖𝗛𝗢𝗗𝗨 𝗖𝗛𝗔𝗟 𝗡𝗜𝗞𝗔𝗟",
@@ -1668,16 +1668,8 @@ user_states = {}
 
 # ════════════════════════════════════════════
 #  AWAY MODE (per-user)
-#  away_users = {
-#     user_id: {
-#         "message": str,
-#         "interval": int (minutes),
-#         "last_reply": {peer_id: timestamp}
-#     }
-#  }
 # ════════════════════════════════════════════
 away_users = {}
-away_worker_task = None
 AWAY_CHECK_INTERVAL = 30  # seconds
 
 # ════════════════════════════════════════════
@@ -1688,6 +1680,18 @@ if not os.path.exists(SESSION_DIR):
 
 bot_session_path = os.path.join(SESSION_DIR, "bot_manager_session")
 bot = TelegramClient(bot_session_path, API_ID, API_HASH, timeout=30)
+
+
+# ════════════════════════════════════════════
+#  LOGGING HELPER — logs control bot pe bhejta hai
+#  (user ke account se DM nahi)
+# ════════════════════════════════════════════
+async def log_to_bot(owner_id, text):
+    """Owner ko control bot se log bhejta hai (bot DM)."""
+    try:
+        await bot.send_message(owner_id, text)
+    except Exception as e:
+        print(f"[log] fail: {e}")
 
 
 @bot.on(events.NewMessage(pattern=r"^\/start$"))
@@ -1781,30 +1785,9 @@ async def login_sequence(event):
 
 
 # ════════════════════════════════════════════
-#  AWAY WORKER (per-user cooldown)
+#  AWAY WORKER (per-user)
 # ════════════════════════════════════════════
-async def _away_worker():
-    while True:
-        try:
-            now = time.time()
-            for uid, data in list(away_users.items()):
-                interval_sec = data["interval"] * 60
-                msg = data["message"]
-                last_map = data["last_reply"]
-                try:
-                    async for dialog in bot.iter_dialogs():
-                        # NOTE: away worker bot session se nahi, user session se chahiye
-                        # Isliye neeche user_client ke saath chalega (see _away_worker_for_user)
-                        pass
-                except Exception:
-                    pass
-        except Exception as e:
-            print(f"[away] worker error: {e}")
-        await asyncio.sleep(AWAY_CHECK_INTERVAL)
-
-
 async def _away_worker_for_user(user_client, owner_id):
-    """Har user ke liye alag worker — us user ke DMs check karta hai."""
     while True:
         try:
             if owner_id not in away_users:
@@ -1860,11 +1843,11 @@ def add_commands(user_client, owner_id):
         await event.edit(
             "📖 **Commands**\n\n"
             "⚔️ **Raid**\n"
-            "`.raid <count>` — kisi message ko **reply** karke `.raid 100` bhejein → 100 random RAID_MESSAGES reply\n"
+            "`.raid <count>` — kisi message ko **reply** karke `.raid 100` → 100 random RAID_MESSAGES reply\n"
             "`.rstop` — raid stop\n\n"
             "♾️ **Spam**\n"
-            "`.spam <count> <msg>` — current chat me `<msg>` `<count>` baar bheje\n"
-            "`.spam @user <count> <msg>` — kisi user ko mention karke spam\n"
+            "`.spam <count> <msg>` — current chat me `<msg>` `<count>` baar\n"
+            "`.spam @user <count> <msg>` — user mention karke spam\n"
             "`.sstop` — spam stop\n\n"
             "🚶 **Away**\n"
             "`.awayon <minutes> <message>` — Away ON, custom msg + timer\n"
@@ -1881,12 +1864,10 @@ def add_commands(user_client, owner_id):
 
     @user_client.on(events.NewMessage(outgoing=True, pattern=r"^\.ping$"))
     async def cmd_ping(event):
-        # self latency
         s = time.time()
         msg = await event.edit("🏓 ...")
         self_ms = round((time.time() - s) * 1000)
 
-        # bot latency (bot session se ek chhota call)
         bot_ms = None
         try:
             bs = time.time()
@@ -1916,7 +1897,6 @@ def add_commands(user_client, owner_id):
         raid.stop()
         await event.edit("🛑 **Sab band.**")
 
-    # ─── Raid stop ───
     @user_client.on(events.NewMessage(outgoing=True, pattern=r"^\.rstop$"))
     async def cmd_rstop(event):
         if raid.running:
@@ -1925,7 +1905,6 @@ def add_commands(user_client, owner_id):
         else:
             await event.edit("ℹ️ Raid chal nahi raha.")
 
-    # ─── Spam stop ───
     @user_client.on(events.NewMessage(outgoing=True, pattern=r"^\.sstop$"))
     async def cmd_sstop(event):
         if spam.running:
@@ -1951,7 +1930,6 @@ def add_commands(user_client, owner_id):
         except ValueError:
             await event.edit("❌ Number sahi nahi.")
 
-    # ─── Spam: .spam <count> <msg>  /  .spam @user <count> <msg> ───
     @user_client.on(events.NewMessage(outgoing=True, pattern=r"^\.spam(?: |$)"))
     async def cmd_spam(event):
         try:
@@ -2002,6 +1980,14 @@ def add_commands(user_client, owner_id):
                 f"⚡ `{spam.speed}s`"
             )
 
+            await log_to_bot(
+                owner_id,
+                f"♾️ **Spam Started**\n"
+                f"🔢 Count: `{count}`\n"
+                f"📝 `{msg_text[:50]}`\n"
+                f"⚡ `{spam.speed}s`"
+            )
+
             async def _run():
                 sent = 0
                 while sent < count and not spam.stop_flag:
@@ -2017,13 +2003,13 @@ def add_commands(user_client, owner_id):
                         pass
                     await asyncio.sleep(spam.speed)
                 spam.running = False
+                await log_to_bot(owner_id, f"✅ **Spam Done** — `{sent}` sent")
 
             spam.task = asyncio.create_task(_run())
 
         except Exception as e:
             await event.edit(f"❌ {e}")
 
-    # ─── Raid: reply to message + .raid <count> ───
     @user_client.on(events.NewMessage(outgoing=True, pattern=r"^\.raid(?: |$)"))
     async def cmd_raid(event):
         try:
@@ -2066,6 +2052,14 @@ def add_commands(user_client, owner_id):
                 f"⚡ {raid.speed}s"
             )
 
+            await log_to_bot(
+                owner_id,
+                f"🔴 **Raid Started**\n"
+                f"🎯 Target: `{target_name}`\n"
+                f"🔢 Count: `{count}`\n"
+                f"⚡ `{raid.speed}s`"
+            )
+
             async def _run():
                 sent = 0
                 while sent < count and not raid.stop_flag:
@@ -2084,13 +2078,13 @@ def add_commands(user_client, owner_id):
                         pass
                     await asyncio.sleep(raid.speed)
                 raid.running = False
+                await log_to_bot(owner_id, f"✅ **Raid Done** — `{sent}` sent")
 
             raid.task = asyncio.create_task(_run())
 
         except Exception as e:
             await event.edit(f"❌ {e}")
 
-    # ─── Away ON ───
     @user_client.on(events.NewMessage(outgoing=True, pattern=r"^\.awayon(?:\s+(.+))?$"))
     async def cmd_awayon(event):
         arg = event.pattern_match.group(1)
@@ -2121,7 +2115,6 @@ def add_commands(user_client, owner_id):
             "last_reply": {},
         }
 
-        # worker start karo (per user)
         asyncio.create_task(_away_worker_for_user(user_client, owner_id))
 
         await event.edit(
@@ -2130,16 +2123,20 @@ def add_commands(user_client, owner_id):
             f"💬 Message: {message}"
         )
 
-    # ─── Away OFF ───
+        await log_to_bot(
+            owner_id,
+            f"🚶 **Away ON**\n⏱️ `{minutes}` min\n💬 `{message}`"
+        )
+
     @user_client.on(events.NewMessage(outgoing=True, pattern=r"^\.awayoff$"))
     async def cmd_awayoff(event):
         if owner_id in away_users:
             del away_users[owner_id]
             await event.edit("✅ Away mode OFF. Ab normal replies aayenge.")
+            await log_to_bot(owner_id, "🚶 **Away OFF**")
         else:
             await event.edit("ℹ️ Aapka away mode already OFF tha.")
 
-    # ─── Logout ───
     @user_client.on(events.NewMessage(outgoing=True, pattern=r"^\.logout$"))
     async def cmd_logout(event):
         try:
@@ -2180,14 +2177,14 @@ async def run_userbot(user_client, owner_id):
         me = await user_client.get_me()
         print(f"✅ Userbot online: {me.first_name} ({me.id})")
         add_commands(user_client, owner_id)
-        try:
-            await user_client.send_message(
-                "me",
-                f"✅ Bot start. Owner ID: {OWNER_ID}\n"
-                f"📖 `.help` likhein saare commands dekhne ke liye."
-            )
-        except Exception:
-            pass
+
+        await log_to_bot(
+            owner_id,
+            f"✅ **Userbot Online**\n"
+            f"👤 `{me.first_name}` ({me.id})\n"
+            f"📖 `.help` likhein saare commands dekhne ke liye."
+        )
+
         await user_client.run_until_disconnected()
     except Exception as e:
         print(f"❌ Userbot error: {e}")
