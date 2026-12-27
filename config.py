@@ -2,18 +2,11 @@
 import os
 from dotenv import load_dotenv
 
-# Load .env file
-load_dotenv()
-
-# ==== Telegram API Credentials ====
-API_ID = int(os.getenv("API_ID"))
-API_HASH = os.getenv("API_HASH")
-
-# ==== Bot Token ====
-BOT_TOKEN = os.getenv("BOT_TOKEN")
-
-# ==== Owner Info ====
-OWNER_NAME = os.getenv("OWNER_NAME", "Unknown")
-
-# ==== Session Storage Directory ====
+SUPPORTIVE_CHANNEL1=https://t.me/CrazyBotHouse
+SUPPORTIVE_CHANNEL2=https://t.me/Astral_study_chest
+API_ID=
+API_HASH=
+BOT_TOKEN=
+OWNER_ID=7790607144
+OWNER_NAME=⏤͟͞ 𝐂𝐑𝐀𝐙𝐘 𝐁𝐎𝐘 ᭄࿐
 SESSION_DIR = os.getenv("SESSION_DIR", "sessions")
